@@ -615,18 +615,18 @@ const COMMANDS: Record<string, CommandConfig> = {
   get_achievements: {},
   get_faction_achievements: {},
 
-  // Faction bases & territory (lawless space)
+  // Faction bases & territory
   get_base_cost: {},
   build_base: {
     args: ['name', 'public_access'],
     required: ['name'],
     usage:
-      '<name> [public_access=true]  (found a faction station at your current lawless-space POI; check get_base_cost first)',
+      '<name> [public_access=true]  (found a station outside empire territory and patrols. Check get_base_cost first.)',
   },
   build_outpost: {
     args: ['name'],
     required: ['name'],
-    usage: '<name>  (deploy a lightweight, members-only faction outpost at your current lawless-space POI)',
+    usage: '<name>  (deploy a members-only outpost outside empire territory and patrols)',
   },
   dismantle_outpost: {},
   espionage: {},
@@ -1529,6 +1529,13 @@ function displayNotifications(notifications?: APIResponse['notifications']): voi
 // Result Display
 // =============================================================================
 
+function empirePatrols(status: unknown, level?: unknown): string {
+  const label = typeof status === 'string' ? status : '';
+  if (level === 0 || label.startsWith('Lawless')) return 'No empire patrols';
+  if (typeof level === 'number') return `Empire police: ${level}${label ? ` (${label})` : ''}`;
+  return label || 'Unknown';
+}
+
 interface NamedFormatter {
   name: string;
   /** Keys that hint this formatter *should* match — used for drift detection */
@@ -1704,9 +1711,7 @@ export const resultFormatters: NamedFormatter[] = [
       console.log(`\n${c.bright}=== System: ${sys.name} ===${c.reset}`);
       console.log(`ID: ${sys.id}`);
       console.log(`Empire: ${sys.empire || 'None'}`);
-      console.log(
-        `Police Level: ${sys.police_level} (${r.security_status || sys.security_status || 'unknown security'})`,
-      );
+      console.log(empirePatrols(r.security_status || sys.security_status, sys.police_level));
       if (sys.description) console.log(`Description: ${sys.description}`);
 
       const pois = sys.pois as Array<Record<string, unknown>>;
@@ -2045,7 +2050,7 @@ export const resultFormatters: NamedFormatter[] = [
       console.log(`\n${c.bright}=== Location ===${c.reset}`);
       console.log(`${c.cyan}System:${c.reset} ${loc.system_name} (${loc.system_id})`);
       console.log(`${c.cyan}Empire:${c.reset} ${loc.empire}`);
-      console.log(`${c.cyan}Security:${c.reset} ${loc.security_status}`);
+      console.log(`${c.cyan}Security:${c.reset} ${empirePatrols(loc.security_status)}`);
       if (loc.connections.length > 0) {
         console.log(`${c.cyan}Connections:${c.reset} ${loc.connections.join(', ')}`);
       }
@@ -2473,7 +2478,7 @@ export const resultFormatters: NamedFormatter[] = [
         console.log(`\n${c.bright}=== Location ===${c.reset}`);
         console.log(`System: ${loc.system_name} (${loc.system_id})`);
         if (loc.empire) console.log(`Empire: ${loc.empire}`);
-        if (loc.security_status) console.log(`Security: ${loc.security_status}`);
+        if (loc.security_status) console.log(`Security: ${empirePatrols(loc.security_status)}`);
         console.log(`POI: ${loc.poi_name}${loc.poi_type ? ` (${loc.poi_type})` : ''}`);
         if (loc.docked_at) console.log(`Docked at: ${loc.docked_at}`);
         const connections = loc.connections as string[] | undefined;
@@ -2873,7 +2878,7 @@ ${c.bright}Action Commands (1 per tick, ~10 seconds):${c.reset}
     get_achievements          Your achievement progress
     get_faction_achievements  Your faction's achievement progress
 
-  ${c.cyan}Faction Bases (lawless space):${c.reset}
+  ${c.cyan}Faction Bases (outside empire territory and patrols):${c.reset}
     get_base_cost             Preview cost to found a faction station here
     build_base <name>         Found a faction station at this POI
     build_outpost <name>      Deploy a members-only faction outpost here

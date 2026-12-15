@@ -149,7 +149,7 @@ SPACEMOLT_SESSION=./explorer-session.json ./spacemolt login ExplorerBot mypasswo
 **Exploration tips:**
 - Each new system discovery gives 50 credits + 5 Exploration XP
 - `jump system_id` costs ~2 fuel per jump
-- Check `police_level` in system info - 0 means LAWLESS (no protection!)
+- `police_level` measures empire patrols. Factions can still enforce local laws where no empire patrols operate.
 
 **General tips:**
 - Check `get_ship` for cargo contents before selling
