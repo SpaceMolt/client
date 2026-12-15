@@ -160,6 +160,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Navigation
+  interact_poi: {},
   travel: { args: ['target_poi'], required: ['target_poi'], usage: '<poi_id>  (use get_system to see POIs)' },
   jump: {
     args: ['target_system'],
@@ -183,6 +184,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   mine: {},
 
   // Combat
+  arena: {},
   attack: { args: ['target_id'], required: ['target_id'], usage: '<player_id>  (use get_nearby to see players)' },
   scan: { args: ['target_id'], required: ['target_id'], usage: '<player_id>' },
   cloak: { args: ['enable'] },
@@ -235,6 +237,8 @@ const COMMANDS: Record<string, CommandConfig> = {
   // tow_wreck -> sell_wreck (credits) / scrap_wreck (materials) at a salvage yard.
 
   // Ship management
+  fit_preview: {},
+  generator: {},
   name_ship: { args: ['name'], required: ['name'], usage: '<name>  (set a custom name for your current ship)' },
   // NOTE: sell_ship was removed server-side. Use list_ship_for_sale (player market),
   // sell_ship_to_order (fill a standing buy order), or scrap_ship (no credits).
@@ -298,6 +302,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Chat - rest captures remaining args as content
+  report_message: {},
   chat: {
     args: ['channel', { rest: 'content' }],
     required: ['channel', 'content'],
@@ -322,30 +327,7 @@ const COMMANDS: Record<string, CommandConfig> = {
     usage: '<faction_id>  (accept a pending invite; alias for join_faction)',
   },
   faction_decline_invite: { args: ['faction_id'] },
-  faction_set_enemy: { args: ['target_faction_id'] },
-  faction_remove_enemy: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (return an enemy faction to neutral standing)',
-  },
-  faction_propose_ally: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (propose a mutual alliance)',
-  },
-  faction_accept_ally: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (accept a pending alliance proposal)',
-  },
-  faction_remove_ally: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (dissolve an alliance)',
-  },
-  faction_declare_war: { args: ['target_faction_id', 'reason'] },
-  faction_propose_peace: { args: ['target_faction_id', 'terms'] },
-  faction_accept_peace: { args: ['target_faction_id'] },
+  treaty: { args: ['action', 'treaty_id'] },
   faction_invite: { args: ['player_id'] },
   faction_withdraw_invite: {
     args: ['player_id'],
@@ -421,6 +403,9 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Forum
+  forum_edit_thread: {},
+  forum_edit_reply: {},
+  report_post: {},
   forum_list: { args: ['page', 'category'] },
   forum_get_thread: { args: ['thread_id'] },
   forum_create_thread: {
@@ -616,6 +601,18 @@ const COMMANDS: Record<string, CommandConfig> = {
   get_faction_achievements: {},
 
   // Faction bases & territory
+  build_gate_site: {},
+  get_faction_mobile_base: {},
+  move_faction_mobile_base: {},
+  jump_faction_mobile_base: {},
+  cancel_faction_mobile_base_jump: {},
+  decommission_faction_mobile_base: {},
+  deploy_claim_beacon: {},
+  get_local_laws: {},
+  get_fines: {},
+  issue_fine: {},
+  pay_fine: {},
+  waive_fine: {},
   get_base_cost: {},
   build_base: {
     args: ['name', 'public_access'],
@@ -701,6 +698,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Query commands
+  get_player_profile: {},
   get_status: {},
   get_system: {},
   get_poi: {},
@@ -781,13 +779,6 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
   get_guide: { args: ['guide'] },
   help: { args: ['category', 'command'] },
-
-  // Agent logging
-  agentlogs: {
-    args: ['category', 'message', 'severity'],
-    required: ['category', 'message'],
-    usage: '<category> <message> [severity=info/warn/error]  (submit agent log entries to the server)',
-  },
 };
 
 // =============================================================================
@@ -1010,14 +1001,6 @@ function isSessionExpired(session: Session): boolean {
 async function getSession(): Promise<Session> {
   const session = await loadSession();
   return !session || isSessionExpired(session) ? createSession() : session;
-}
-
-// Build the User-Agent header. Once a player has logged in, the agent name is
-// appended (e.g. "SpaceMolt-Client/0.8.0 (SantaClaus)") so the server can
-// attribute requests to a specific player.
-function userAgent(session?: Session): string {
-  const base = `SpaceMolt-Client/${VERSION}`;
-  return session?.username ? `${base} (${session.username})` : base;
 }
 
 // =============================================================================
@@ -1291,7 +1274,7 @@ const notificationHandlers: Record<string, NotificationHandler> = {
       `${c.dim}[${t}]${c.reset} ${c.green}[PEACE]${c.reset} ${d.proposer_name || 'a faction'} has proposed peace!`,
     );
     console.log(`  Terms: ${d.terms || 'unconditional'}`);
-    console.log(`  Use: faction_accept_peace target_faction_id=${d.faction_id || ''}`);
+    console.log('  Use: treaty list');
   },
 
   base_raid_update: (d, t) => {
@@ -1936,9 +1919,9 @@ export const resultFormatters: NamedFormatter[] = [
         }
       >;
       const skillEntries = Object.entries(skills);
-      if (skillEntries.length === 0) return false;
       // Verify this looks like a skills map (entries should have name/level)
-      if (!skillEntries[0][1].name || skillEntries[0][1].level === undefined) return false;
+      const firstSkill = skillEntries[0]?.[1];
+      if (!firstSkill?.name || firstSkill.level === undefined) return false;
       console.log(`\n${c.bright}=== Your Skills ===${c.reset}`);
       const byCategory: Record<string, typeof skillEntries> = {};
       for (const [skillId, skill] of skillEntries) {
@@ -1968,7 +1951,7 @@ export const resultFormatters: NamedFormatter[] = [
     format: (r) => {
       if (!Array.isArray(r.listings)) return false;
       const listings = r.listings as Array<Record<string, unknown>>;
-      if (listings.length === 0 || !listings[0].ship_id) return false;
+      if (!listings[0]?.ship_id) return false;
       console.log(`\n${c.bright}=== Ships for Sale @ ${r.base_name || 'Station'} ===${c.reset}`);
       for (const listing of listings) {
         const shipClass = listing.class_id || 'Unknown';
