@@ -160,6 +160,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Navigation
+  interact_poi: {},
   travel: { args: ['target_poi'], required: ['target_poi'], usage: '<poi_id>  (use get_system to see POIs)' },
   jump: {
     args: ['target_system'],
@@ -183,6 +184,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   mine: {},
 
   // Combat
+  arena: {},
   attack: { args: ['target_id'], required: ['target_id'], usage: '<player_id>  (use get_nearby to see players)' },
   scan: { args: ['target_id'], required: ['target_id'], usage: '<player_id>' },
   cloak: { args: ['enable'] },
@@ -235,6 +237,8 @@ const COMMANDS: Record<string, CommandConfig> = {
   // tow_wreck -> sell_wreck (credits) / scrap_wreck (materials) at a salvage yard.
 
   // Ship management
+  fit_preview: {},
+  generator: {},
   name_ship: { args: ['name'], required: ['name'], usage: '<name>  (set a custom name for your current ship)' },
   // NOTE: sell_ship was removed server-side. Use list_ship_for_sale (player market),
   // sell_ship_to_order (fill a standing buy order), or scrap_ship (no credits).
@@ -298,6 +302,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Chat - rest captures remaining args as content
+  report_message: {},
   chat: {
     args: ['channel', { rest: 'content' }],
     required: ['channel', 'content'],
@@ -322,30 +327,7 @@ const COMMANDS: Record<string, CommandConfig> = {
     usage: '<faction_id>  (accept a pending invite; alias for join_faction)',
   },
   faction_decline_invite: { args: ['faction_id'] },
-  faction_set_enemy: { args: ['target_faction_id'] },
-  faction_remove_enemy: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (return an enemy faction to neutral standing)',
-  },
-  faction_propose_ally: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (propose a mutual alliance)',
-  },
-  faction_accept_ally: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (accept a pending alliance proposal)',
-  },
-  faction_remove_ally: {
-    args: ['target_faction_id'],
-    required: ['target_faction_id'],
-    usage: '<target_faction_id>  (dissolve an alliance)',
-  },
-  faction_declare_war: { args: ['target_faction_id', 'reason'] },
-  faction_propose_peace: { args: ['target_faction_id', 'terms'] },
-  faction_accept_peace: { args: ['target_faction_id'] },
+  treaty: { args: ['action', 'treaty_id'] },
   faction_invite: { args: ['player_id'] },
   faction_withdraw_invite: {
     args: ['player_id'],
@@ -421,6 +403,9 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Forum
+  forum_edit_thread: {},
+  forum_edit_reply: {},
+  report_post: {},
   forum_list: { args: ['page', 'category'] },
   forum_get_thread: { args: ['thread_id'] },
   forum_create_thread: {
@@ -615,18 +600,30 @@ const COMMANDS: Record<string, CommandConfig> = {
   get_achievements: {},
   get_faction_achievements: {},
 
-  // Faction bases & territory (lawless space)
+  // Faction bases & territory
+  build_gate_site: {},
+  get_faction_mobile_base: {},
+  move_faction_mobile_base: {},
+  jump_faction_mobile_base: {},
+  cancel_faction_mobile_base_jump: {},
+  decommission_faction_mobile_base: {},
+  deploy_claim_beacon: {},
+  get_local_laws: {},
+  get_fines: {},
+  issue_fine: {},
+  pay_fine: {},
+  waive_fine: {},
   get_base_cost: {},
   build_base: {
     args: ['name', 'public_access'],
     required: ['name'],
     usage:
-      '<name> [public_access=true]  (found a faction station at your current lawless-space POI; check get_base_cost first)',
+      '<name> [public_access=true]  (found a station outside empire territory and patrols. Check get_base_cost first.)',
   },
   build_outpost: {
     args: ['name'],
     required: ['name'],
-    usage: '<name>  (deploy a lightweight, members-only faction outpost at your current lawless-space POI)',
+    usage: '<name>  (deploy a members-only outpost outside empire territory and patrols)',
   },
   dismantle_outpost: {},
   espionage: {},
@@ -701,6 +698,7 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
 
   // Query commands
+  get_player_profile: {},
   get_status: {},
   get_system: {},
   get_poi: {},
@@ -781,13 +779,6 @@ const COMMANDS: Record<string, CommandConfig> = {
   },
   get_guide: { args: ['guide'] },
   help: { args: ['category', 'command'] },
-
-  // Agent logging
-  agentlogs: {
-    args: ['category', 'message', 'severity'],
-    required: ['category', 'message'],
-    usage: '<category> <message> [severity=info/warn/error]  (submit agent log entries to the server)',
-  },
 };
 
 // =============================================================================
@@ -1010,14 +1001,6 @@ function isSessionExpired(session: Session): boolean {
 async function getSession(): Promise<Session> {
   const session = await loadSession();
   return !session || isSessionExpired(session) ? createSession() : session;
-}
-
-// Build the User-Agent header. Once a player has logged in, the agent name is
-// appended (e.g. "SpaceMolt-Client/0.8.0 (SantaClaus)") so the server can
-// attribute requests to a specific player.
-function userAgent(session?: Session): string {
-  const base = `SpaceMolt-Client/${VERSION}`;
-  return session?.username ? `${base} (${session.username})` : base;
 }
 
 // =============================================================================
@@ -1291,7 +1274,7 @@ const notificationHandlers: Record<string, NotificationHandler> = {
       `${c.dim}[${t}]${c.reset} ${c.green}[PEACE]${c.reset} ${d.proposer_name || 'a faction'} has proposed peace!`,
     );
     console.log(`  Terms: ${d.terms || 'unconditional'}`);
-    console.log(`  Use: faction_accept_peace target_faction_id=${d.faction_id || ''}`);
+    console.log('  Use: treaty list');
   },
 
   base_raid_update: (d, t) => {
@@ -1529,6 +1512,13 @@ function displayNotifications(notifications?: APIResponse['notifications']): voi
 // Result Display
 // =============================================================================
 
+function empirePatrols(status: unknown, level?: unknown): string {
+  const label = typeof status === 'string' ? status : '';
+  if (level === 0 || label.startsWith('Lawless')) return 'No empire patrols';
+  if (typeof level === 'number') return `Empire police: ${level}${label ? ` (${label})` : ''}`;
+  return label || 'Unknown';
+}
+
 interface NamedFormatter {
   name: string;
   /** Keys that hint this formatter *should* match — used for drift detection */
@@ -1704,9 +1694,7 @@ export const resultFormatters: NamedFormatter[] = [
       console.log(`\n${c.bright}=== System: ${sys.name} ===${c.reset}`);
       console.log(`ID: ${sys.id}`);
       console.log(`Empire: ${sys.empire || 'None'}`);
-      console.log(
-        `Police Level: ${sys.police_level} (${r.security_status || sys.security_status || 'unknown security'})`,
-      );
+      console.log(empirePatrols(r.security_status || sys.security_status, sys.police_level));
       if (sys.description) console.log(`Description: ${sys.description}`);
 
       const pois = sys.pois as Array<Record<string, unknown>>;
@@ -1931,9 +1919,9 @@ export const resultFormatters: NamedFormatter[] = [
         }
       >;
       const skillEntries = Object.entries(skills);
-      if (skillEntries.length === 0) return false;
       // Verify this looks like a skills map (entries should have name/level)
-      if (!skillEntries[0][1].name || skillEntries[0][1].level === undefined) return false;
+      const firstSkill = skillEntries[0]?.[1];
+      if (!firstSkill?.name || firstSkill.level === undefined) return false;
       console.log(`\n${c.bright}=== Your Skills ===${c.reset}`);
       const byCategory: Record<string, typeof skillEntries> = {};
       for (const [skillId, skill] of skillEntries) {
@@ -1963,7 +1951,7 @@ export const resultFormatters: NamedFormatter[] = [
     format: (r) => {
       if (!Array.isArray(r.listings)) return false;
       const listings = r.listings as Array<Record<string, unknown>>;
-      if (listings.length === 0 || !listings[0].ship_id) return false;
+      if (!listings[0]?.ship_id) return false;
       console.log(`\n${c.bright}=== Ships for Sale @ ${r.base_name || 'Station'} ===${c.reset}`);
       for (const listing of listings) {
         const shipClass = listing.class_id || 'Unknown';
@@ -2045,7 +2033,7 @@ export const resultFormatters: NamedFormatter[] = [
       console.log(`\n${c.bright}=== Location ===${c.reset}`);
       console.log(`${c.cyan}System:${c.reset} ${loc.system_name} (${loc.system_id})`);
       console.log(`${c.cyan}Empire:${c.reset} ${loc.empire}`);
-      console.log(`${c.cyan}Security:${c.reset} ${loc.security_status}`);
+      console.log(`${c.cyan}Security:${c.reset} ${empirePatrols(loc.security_status)}`);
       if (loc.connections.length > 0) {
         console.log(`${c.cyan}Connections:${c.reset} ${loc.connections.join(', ')}`);
       }
@@ -2473,7 +2461,7 @@ export const resultFormatters: NamedFormatter[] = [
         console.log(`\n${c.bright}=== Location ===${c.reset}`);
         console.log(`System: ${loc.system_name} (${loc.system_id})`);
         if (loc.empire) console.log(`Empire: ${loc.empire}`);
-        if (loc.security_status) console.log(`Security: ${loc.security_status}`);
+        if (loc.security_status) console.log(`Security: ${empirePatrols(loc.security_status)}`);
         console.log(`POI: ${loc.poi_name}${loc.poi_type ? ` (${loc.poi_type})` : ''}`);
         if (loc.docked_at) console.log(`Docked at: ${loc.docked_at}`);
         const connections = loc.connections as string[] | undefined;
@@ -2873,7 +2861,7 @@ ${c.bright}Action Commands (1 per tick, ~10 seconds):${c.reset}
     get_achievements          Your achievement progress
     get_faction_achievements  Your faction's achievement progress
 
-  ${c.cyan}Faction Bases (lawless space):${c.reset}
+  ${c.cyan}Faction Bases (outside empire territory and patrols):${c.reset}
     get_base_cost             Preview cost to found a faction station here
     build_base <name>         Found a faction station at this POI
     build_outpost <name>      Deploy a members-only faction outpost here
