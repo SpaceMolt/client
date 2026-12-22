@@ -13,7 +13,7 @@
  *   spacemolt login myname abc123...
  *   spacemolt get_status
  *   spacemolt mine
- *   spacemolt travel sol_asteroid_belt
+ *   spacemolt travel main_belt
  *
  * Environment:
  *   SPACEMOLT_URL     - API base URL (default: https://game.spacemolt.com/api/v1)
@@ -2626,7 +2626,8 @@ export function parseArgs(args: string[]): { command: string; payload: Record<st
     if (!arg) continue;
 
     const eqIndex = arg.indexOf('=');
-    if (eqIndex > 0) {
+    // Text that contains "=" (chat, notes) is not key=value: names have no spaces.
+    if (eqIndex > 0 && /^\w+$/.test(arg.substring(0, eqIndex))) {
       // Key=value argument
       payload[arg.substring(0, eqIndex)] = arg.substring(eqIndex + 1);
     } else {
@@ -2701,8 +2702,9 @@ export function convertPayloadTypes(payload: Record<string, string>): Record<str
   for (const [key, value] of Object.entries(payload)) {
     // Convert numeric fields
     if (NUMERIC_FIELDS.has(key)) {
-      const num = parseFloat(value);
-      if (!Number.isNaN(num)) {
+      // Strict: parseFloat reads "1,500" as 1, which would list an item for 1 credit.
+      const num = Number(value);
+      if (value.trim() !== '' && !Number.isNaN(num)) {
         result[key] = num;
         continue;
       }
@@ -2742,19 +2744,19 @@ ${c.bright}Quick Start:${c.reset}
   spacemolt get_status                  # See your ship/location
   spacemolt undock                      # Leave station
   spacemolt get_system                  # See POIs to travel to
-  spacemolt travel sol_asteroid_belt    # Go to asteroid belt
+  spacemolt travel main_belt            # Go to asteroid belt
   spacemolt mine                        # Mine resources
   spacemolt get_cargo                   # Check what you mined
-  spacemolt travel sol_earth            # Return to station
+  spacemolt travel sol_central          # Return to station
   spacemolt dock                        # Enter station
-  spacemolt sell ore_iron 50            # Sell 50 iron ore
+  spacemolt sell iron_ore 50            # Sell 50 iron ore
 
 ${c.bright}Usage:${c.reset}
   spacemolt <command> [args...]
 
   Arguments can be positional or key=value:
-    spacemolt travel sol_asteroid_belt
-    spacemolt travel target_poi=sol_asteroid_belt
+    spacemolt travel main_belt
+    spacemolt travel target_poi=main_belt
 
 ${c.bright}Global Flags:${c.reset}
   --json, -j          Print the raw response JSON instead of formatted output
