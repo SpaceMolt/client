@@ -846,7 +846,7 @@ async function saveUpdateCache(cache: UpdateCheckCache): Promise<void> {
   await Bun.write(cachePath, JSON.stringify(cache, null, 2));
 }
 
-function compareVersions(current: string, latest: string): number {
+export function compareVersions(current: string, latest: string): number {
   const currentParts = current.replace(/^v/, '').split('.').map(Number);
   const latestParts = latest.replace(/^v/, '').split('.').map(Number);
 
@@ -2614,7 +2614,7 @@ export function displayResult(command: string, result?: Record<string, unknown>)
 // Argument Parsing
 // =============================================================================
 
-function parseArgs(args: string[]): { command: string; payload: Record<string, string> } {
+export function parseArgs(args: string[]): { command: string; payload: Record<string, string> } {
   const command = args[0] || '';
   const payload: Record<string, string> = {};
   const config = COMMANDS[command];
@@ -2651,7 +2651,7 @@ function parseArgs(args: string[]): { command: string; payload: Record<string, s
   return { command, payload };
 }
 
-function validateRequiredArgs(command: string, payload: Record<string, string>): string | null {
+export function validateRequiredArgs(command: string, payload: Record<string, string>): string | null {
   const required = COMMANDS[command]?.required;
   if (!required) return null;
   for (const arg of required) {
@@ -2696,7 +2696,7 @@ const NUMERIC_FIELDS = new Set([
 ]);
 
 // Convert string payload values to appropriate types (numbers, booleans)
-function convertPayloadTypes(payload: Record<string, string>): Record<string, unknown> {
+export function convertPayloadTypes(payload: Record<string, string>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(payload)) {
     // Convert numeric fields
