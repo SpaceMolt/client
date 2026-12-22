@@ -307,10 +307,10 @@ describe('parseArgs - new and fixed commands (v0.8.0)', () => {
     expect(payload.limit).toBe('20');
   });
 
-  test('agentlogs - category and message required', () => {
-    const { payload } = parseArgs(['agentlogs', 'navigation', 'jumped to new system']);
-    expect(payload.category).toBe('navigation');
-    expect(payload.message).toBe('jumped to new system');
+  test('create_faction - name and tag required', () => {
+    const { payload } = parseArgs(['create_faction', 'Freight Union', 'HAUL']);
+    expect(payload.name).toBe('Freight Union');
+    expect(payload.tag).toBe('HAUL');
   });
 
   test('get_map with system_id', () => {
@@ -340,10 +340,10 @@ describe('parseArgs - new and fixed commands (v0.8.0)', () => {
     expect(payload.ship_id).toBe('ship_456');
   });
 
-  test('faction_declare_war with reason', () => {
-    const { payload } = parseArgs(['faction_declare_war', 'faction_xyz', 'territorial dispute']);
-    expect(payload.target_faction_id).toBe('faction_xyz');
-    expect(payload.reason).toBe('territorial dispute');
+  test('treaty with action and ID', () => {
+    const { payload } = parseArgs(['treaty', 'view', 'treaty_xyz']);
+    expect(payload.action).toBe('view');
+    expect(payload.treaty_id).toBe('treaty_xyz');
   });
 
   test('faction_create_role with permissions', () => {
@@ -418,10 +418,10 @@ describe('validateRequiredArgs', () => {
     ).toBeNull();
   });
 
-  test('agentlogs requires category and message', () => {
-    expect(validateRequiredArgs('agentlogs', {})).toBe('category');
-    expect(validateRequiredArgs('agentlogs', { category: 'nav' })).toBe('message');
-    expect(validateRequiredArgs('agentlogs', { category: 'nav', message: 'jumped' })).toBeNull();
+  test('create_faction requires name and tag', () => {
+    expect(validateRequiredArgs('create_faction', {})).toBe('name');
+    expect(validateRequiredArgs('create_faction', { name: 'Union' })).toBe('tag');
+    expect(validateRequiredArgs('create_faction', { name: 'Union', tag: 'HAUL' })).toBeNull();
   });
 
   test('faction_post_mission requires title, type, and description', () => {
@@ -491,11 +491,11 @@ describe('client.ts source integrity', () => {
     expect(src).not.toContain('faction_gift');
   });
 
-  test('all new v0.8.0 commands are present', () => {
+  test('supported v0.8.0 commands remain and disabled agentlogs is gone', () => {
     const clientPath = path.join(import.meta.dir, 'client.ts');
     const src = fs.readFileSync(clientPath, 'utf-8');
+    expect(src).not.toContain('  agentlogs:');
     const newCommands = [
-      'agentlogs',
       'completed_missions',
       'distress_signal',
       'get_action_log',
