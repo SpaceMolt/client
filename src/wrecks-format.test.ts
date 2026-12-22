@@ -9,9 +9,9 @@ import { describe, expect, test } from 'bun:test';
 import { resultFormatters } from './client';
 
 const wrecksFormatter = resultFormatters.find((f) => f.name === 'wrecks');
-if (!wrecksFormatter) throw new Error('wrecks formatter not found');
 
 function render(result: Record<string, unknown>): string {
+  if (!wrecksFormatter) throw new Error('wrecks formatter not found');
   const lines: string[] = [];
   const orig = console.log;
   console.log = (...args: unknown[]) => lines.push(args.join(' '));

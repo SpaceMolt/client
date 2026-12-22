@@ -151,6 +151,29 @@ const fullStateResponse = {
   message: 'Current state',
 };
 
+describe('empire patrols', () => {
+  const chart = { id: 'blackthorn', name: 'Blackthorn', pois: [], connections: [] };
+
+  test('get_system keeps empire coverage separate from a faction claim', () => {
+    const system = { ...chart, police_level: 0, claims: [{ faction_tag: 'HAUL' }] };
+    const { out } = display('get_system', { system, security_status: 'Lawless (no police protection)' });
+    expect(out).toContain('No empire patrols');
+    expect(out).not.toMatch(/lawless|police.*: 0/i);
+    expect(system.police_level).toBe(0);
+  });
+
+  test('get_system identifies whose police the level measures', () => {
+    const system = { ...chart, police_level: 80, security_status: 'High Security' };
+    expect(display('get_system', { system }).out).toContain('Empire police: 80 (High Security)');
+  });
+
+  test('older location labels no longer imply that there are no faction laws', () => {
+    const location = { ...fullStateResponse.location, security_status: 'Lawless (no police protection)' };
+    expect(display('get_location', { location }).out).toContain('No empire patrols');
+    expect(display('v2_get_state', { ...fullStateResponse, location }).out).toContain('No empire patrols');
+  });
+});
+
 describe('v2 state formatter (gh#1961)', () => {
   test('v2_get_player renders the player block instead of swallowing it', () => {
     const { out, matched } = render(playerResponse);
